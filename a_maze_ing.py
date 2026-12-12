@@ -4,6 +4,7 @@ import sys
 from maze_render import (
     PATH_COLOURS,
     WALL_COLOURS,
+    GenerationAnimation,
     build_canvas,
     path_to_cells,
     render,
@@ -40,14 +41,21 @@ def write_output(gen: MazeGenerator, path: str) -> None:
         f.write("\n".join(lines) + "\n")
 
 
-def generate_and_save(gen: MazeGenerator, output: str) -> None:
-    """Trigger maze generation, validate pattern display, and save to file.
+def generate_and_save(
+    gen: MazeGenerator, output: str, wall_colour: int, path_colour: int
+) -> None:
+    """Generate the maze (animated), validate the pattern, save to file.
 
     Args:
         gen: The MazeGenerator instance to execute.
         output: Destination output filename.
+        wall_colour: ANSI colour code used for the walls while animating.
+        path_colour: ANSI colour code used for the DFS trail.
     """
-    gen.generate()
+    with GenerationAnimation(
+        gen.width, gen.height, gen.entry, gen.exit, wall_colour, path_colour
+    ) as animation:
+        gen.generate(on_step=animation)
     if not gen.pattern_fits:
         print(
             f"{RED}Error: maze too small (or entry/exit in the way) "
@@ -79,23 +87,29 @@ def main() -> None:
         print(f"Error: {e}")
         sys.exit(1)
 
-    generate_and_save(gen, cfg["output"])
     show_path = False
     animate = False
     colour_idx = 0
     colour_idx2 = 0
+    generate_and_save(
+        gen, cfg["output"], WALL_COLOURS[colour_idx], PATH_COLOURS[colour_idx2]
+    )
 
     while True:
         moves = gen.solve()
         path = path_to_cells(cfg["entry"], moves) if show_path else None
         if animate and path:
-            animate_path()
+            animate_path(
+                gen.grid, cfg["entry"], cfg["exit"], gen.pattern, path,
+                WALL_COLOURS[colour_idx], PATH_COLOURS[colour_idx2],
+            )
             animate = False
-        canvas = build_canvas(
-            gen.grid, cfg["entry"], cfg["exit"], gen.pattern, path
-        )
-        print(render(canvas, WALL_COLOURS[colour_idx],
-                     PATH_COLOURS[colour_idx2]))
+        else:
+            canvas = build_canvas(
+                gen.grid, cfg["entry"], cfg["exit"], gen.pattern, path
+            )
+            print(render(canvas, WALL_COLOURS[colour_idx],
+                         PATH_COLOURS[colour_idx2]))
         print("=== A-Maze-ing ===")
         print(f"{GREY}{MENU}")
 
@@ -106,7 +120,10 @@ def main() -> None:
             break
 
         if choice == "1":
-            generate_and_save(gen, cfg["output"])
+            generate_and_save(
+                gen, cfg["output"],
+                WALL_COLOURS[colour_idx], PATH_COLOURS[colour_idx2],
+            )
         elif choice == "2":
             show_path = not show_path
             animate = show_path

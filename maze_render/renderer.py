@@ -174,3 +174,80 @@ def animate_path(
         print(render(canvas, wall_colour, path_colour))
     finally:
         print("\033[?25h", end="")            # show the cursor again
+
+
+class GenerationAnimation:
+    """Context manager that draws the maze while it is being generated.
+
+    Use it as ``with GenerationAnimation(...) as anim:`` and pass ``anim``
+    as the ``on_step`` hook of ``MazeGenerator.generate``. When the terminal
+    is too small (or is not a terminal) it silently does nothing.
+    """
+
+    def __init__(
+        self,
+        width: int,
+        height: int,
+        entry: Cell,
+        exit_: Cell,
+        wall_colour: int,
+        path_colour: int,
+    ) -> None:
+        """Prepare the animation.
+
+        Args:
+            width: Maze width in cells.
+            height: Maze height in cells.
+            entry: Entry cell, drawn in every frame.
+            exit_: Exit cell, drawn in every frame.
+            wall_colour: ANSI 256 colour code of the walls.
+            path_colour: ANSI 256 colour code of the DFS trail.
+        """
+        self.rows = 2 * height + 1
+        lines = shutil.get_terminal_size().lines
+        self.enabled = sys.stdout.isatty() and self.rows < lines
+        self.entry = entry
+        self.exit = exit_
+        self.wall_colour = wall_colour
+        self.path_colour = path_colour
+        self.every = max(1, (2 * width * height) // 120)   # ~120 frames
+        self.delay = 0.015
+        self.count = 0
+        self.drawn = False
+        self.hidden = False
+
+    def __enter__(self) -> "GenerationAnimation":
+        """Hide the cursor while the maze is drawn."""
+        if self.enabled:
+            print("\033[?25l", end="")
+            self.hidden = True
+        return self
+
+    def __call__(
+        self,
+        grid: list[list[int]],
+        pattern: set[Cell],
+        trail: list[Cell],
+    ) -> None:
+        """Draw one frame (only every few steps, to keep it fast)."""
+        if not self.enabled:
+            return
+        self.count += 1
+        if self.count % self.every:
+            return
+        canvas = build_canvas(grid, self.entry, self.exit, pattern, trail)
+        if self.drawn:
+            print(f"\033[{self.rows}A", end="")      # back to top of frame
+        print(render(canvas, self.wall_colour, self.path_colour), flush=True)
+        self.drawn = True
+        try:
+            time.sleep(self.delay)
+        except KeyboardInterrupt:       # Ctrl+C: stop drawing, keep building
+            self.enabled = False
+
+    def __exit__(self, *exc: object) -> None:
+        """Erase the last frame and show the cursor again."""
+        if self.drawn:
+            print(f"\033[{self.rows}A\033[J", end="")   # erase the frame
+        if self.hidden:
+            print("\033[?25h", end="")

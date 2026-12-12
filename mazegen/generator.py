@@ -2,9 +2,11 @@
 
 import random
 from collections import deque
-from typing import Optional
+from typing import Callable, Optional
 
 Cell = tuple[int, int]  # (x, y)
+# called after every change: (grid, pattern cells, current DFS trail)
+StepHook = Callable[[list[list[int]], set[Cell], list[Cell]], None]
 
 N, E, S, W = 1, 2, 4, 8
 DX = {N: 0, E: 1, S: 0, W: -1}
@@ -65,6 +67,7 @@ class MazeGenerator:
         self.pattern: set[Cell] = set()
         self.pattern_fits: bool = True
         self._visited: set[Cell] = set()
+        self._on_step: Optional[StepHook] = None
 
     def solve(self) -> str:
         """Find the shortest path from entry to exit using BFS.
@@ -156,14 +159,31 @@ class MazeGenerator:
             self.pattern = set()
             self.pattern_fits = False
 
-    def generate(self) -> None:
-        """Generate the maze grid using iterative DFS and optional braiding."""
+    def _notify(self, trail: list[Cell]) -> None:
+        """Tell the optional step hook that the maze has just changed.
+
+        Args:
+            trail: Cells of the current DFS route (empty after the DFS).
+        """
+        if self._on_step is not None:
+            self._on_step(self.grid, self.pattern, trail)
+
+    def generate(self, on_step: Optional[StepHook] = None) -> None:
+        """Generate the maze grid using iterative DFS and optional braiding.
+
+        Args:
+            on_step: Optional callback called after every carved passage,
+                so a caller can draw the maze while it is being built.
+                It receives (grid, pattern, trail) and must not modify them.
+        """
+        self._on_step = on_step
         self.grid = [[0xF] * self.width for _ in range(self.height)]
         self._place_pattern()
         self._visited = set(self.pattern)
 
         self._visited.add(self.entry)
         stack: list[Cell] = [self.entry]
+        self._notify(stack)
         while stack:
             x, y = stack[-1]
             options = self._unvisited_neighbours(x, y)
@@ -174,9 +194,11 @@ class MazeGenerator:
                 stack.append((nx, ny))
             else:
                 stack.pop()
+            self._notify(stack)
 
         if not self.perfect:
             self._braid()
+        self._on_step = None
 
     def _is_dead_end(self, x: int, y: int) -> bool:
         """Check if a cell is a dead-end (has exactly three walls closed).
@@ -296,8 +318,8 @@ class MazeGenerator:
         cells = [(x, y) for y in range(self.height) for x in range(self.width)]
         self._rng.shuffle(cells)
         for x, y in cells:
-            if self._is_dead_end(x, y):
-                self._open_wall(x, y)
+            if self._is_dead_end(x, y) and self._open_wall(x, y):
+                self._notify([])
         attempts = 0
         while self._loops() < 2 and attempts < 1000:
             x = self._rng.randrange(self.width)
@@ -305,4 +327,5 @@ class MazeGenerator:
             d = self._rng.choice((N, E, S, W))
             if self._can_open(x, y, d):
                 self._carve(x, y, d)
+                self._notify([])
             attempts += 1

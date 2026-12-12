@@ -7,6 +7,7 @@ from maze_render import (
     build_canvas,
     path_to_cells,
     render,
+    animate_path,
 )
 from mazegen import MazeGenerator
 from parsing import parse_config
@@ -80,12 +81,16 @@ def main() -> None:
 
     generate_and_save(gen, cfg["output"])
     show_path = False
+    animate = False
     colour_idx = 0
     colour_idx2 = 0
 
     while True:
         moves = gen.solve()
         path = path_to_cells(cfg["entry"], moves) if show_path else None
+        if animate and path:
+            animate_path()
+            animate = False
         canvas = build_canvas(
             gen.grid, cfg["entry"], cfg["exit"], gen.pattern, path
         )
@@ -104,6 +109,7 @@ def main() -> None:
             generate_and_save(gen, cfg["output"])
         elif choice == "2":
             show_path = not show_path
+            animate = show_path
         elif choice == "3":
             colour_idx = (colour_idx + 1) % len(WALL_COLOURS)
         elif choice == "4":

@@ -3,4 +3,4 @@ from .renderer import (
 )
 
 __all__ = ["WALL_COLOURS", "PATH_COLOURS", "build_canvas", "path_to_cells",
-           "render"]
+           "render, animate_path"]

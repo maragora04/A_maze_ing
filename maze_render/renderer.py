@@ -1,5 +1,8 @@
 """Terminal renderer for a_maze_ing."""
 
+import shutil
+import sys
+import time
 from typing import Optional
 
 N, E, S, W = 1, 2, 4, 8
@@ -135,3 +138,39 @@ def render(canvas: list[list[int]],
         PATTERN: bg(244),
     }
     return "\n".join("".join(palette[tile] for tile in row) for row in canvas)
+
+
+def animate_path(
+    grid: list[list[int]],
+    entry: Cell,
+    exit_: Cell,
+    pattern: set[Cell],
+    path: list[Cell],
+    wall_colour: int,
+    path_colour: int,
+) -> None:
+    """Redraw the maze while the path grows one step at a time."""
+    height = 2 * len(grid) + 1
+    lines = shutil.get_terminal_size().lines
+    if not sys.stdout.isatty() or height >= lines:
+        canvas = build_canvas(grid, entry, exit_, pattern, path)
+        print(render(canvas, wall_colour, path_colour))   # no animation
+        if sys.stdout.isatty():
+            print(f"(animation skipped: the maze needs {height + 1}+ "
+                  f"terminal lines, this one has {lines})")
+        return
+    delay = min(0.03, 1.5 / len(path))        # whole animation <= ~1.5 s
+    print("\033[?25l", end="")                # hide the cursor
+    try:
+        for k in range(1, len(path) + 1):
+            canvas = build_canvas(grid, entry, exit_, pattern, path[:k])
+            if k > 1:
+                print(f"\033[{height}A", end="")   # back to top of frame
+            print(render(canvas, wall_colour, path_colour), flush=True)
+            time.sleep(delay)
+    except KeyboardInterrupt:                 # Ctrl+C: jump to the end
+        canvas = build_canvas(grid, entry, exit_, pattern, path)
+        print(f"\033[{height}A", end="")
+        print(render(canvas, wall_colour, path_colour))
+    finally:
+        print("\033[?25h", end="")            # show the cursor again

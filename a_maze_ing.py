@@ -114,7 +114,7 @@ def main() -> None:
         print(f"{GREY}{MENU}")
 
         try:
-            choice = input(f"{GREEN}Choice? (1-5): ".strip())
+            choice = input(f"{GREEN}Choice? (1-5): ").strip()
         except (EOFError, KeyboardInterrupt):
             print()
             break

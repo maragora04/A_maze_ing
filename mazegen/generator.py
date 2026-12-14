@@ -41,7 +41,7 @@ class MazeGenerator:
         height: int,
         entry: Cell,
         exit_: Cell,
-        perfect: bool = True,
+        perfect: bool = False,
         seed: Optional[str] = None,
     ) -> None:
         """Initialize the maze generator.
@@ -68,6 +68,14 @@ class MazeGenerator:
         self.pattern_fits: bool = True
         self._visited: set[Cell] = set()
         self._on_step: Optional[StepHook] = None
+        if width <= 0 or height <= 0:
+            raise ValueError("width and height must be positive integers")
+        if not (0 <= entry[0] < width and 0 <= entry[1] < height):
+            raise ValueError("entry is outside maze bounds")
+        if not (0 <= exit_[0] < width and 0 <= exit_[1] < height):
+            raise ValueError("exit is outside maze bounds")
+        if entry == exit_:
+            raise ValueError("entry and exit must be distinct")
 
     def solve(self) -> str:
         """Find the shortest path from entry to exit using BFS.

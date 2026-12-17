@@ -16,6 +16,7 @@ from parsing import parse_config
 RED = "\033[38;5;196m"
 GREY = "\033[38;5;245m"
 GREEN = "\033[38;5;114m"
+RESET = "\033[0m"
 MENU = (
     "1. Re-generate a new maze\n"
     "2. Show / Hide the shortest path\n"
@@ -138,4 +139,7 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    finally:
+        print(RESET, end="", flush=True)   # never leave the terminal coloured

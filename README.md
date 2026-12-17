@@ -3,7 +3,7 @@
 ## Description
 **A-Maze-ing** is a Python application designed to generate, analyze, solve, and visually render 2D mazes in the terminal. The project supports two primary generation modes:
 1. **Perfect Maze (`PERFECT=True`)**: Generates a standard labyrinth with a unique path between any two points (spanning tree, zero loops).
-2. **Pac-Man Style Board (`PERFECT=False`)**: A fully connected, playable board featuring multiple independent loops (`edges - vertices + 1 >= 2`) and braided corridors that eliminate dead-ends.
+2. **Pac-Man Style Board (`PERFECT=False`, the default)**: A fully connected, playable board featuring multiple independent loops (`edges - vertices + 1 >= 2`) and braided corridors that eliminate dead-ends.
 
 The generator embeds a solid `"42"` pattern formed by fully enclosed cells in the center of the grid whenever the maze dimensions allow it (at least `9x7`) and neither `ENTRY` nor `EXIT` overlaps the pattern.
 
@@ -60,6 +60,8 @@ Once launched, the terminal renders the maze and provides an interactive menu:
 - `4`: Rotate path colors (ANSI 256-color palette).
 - `5`: Quit the application.
 
+> The generation and path animations need a terminal at least `2 * HEIGHT + 2` lines tall (34 lines for the default `HEIGHT=20`). In a smaller window, or when the output is not a terminal, the animations are skipped and the maze is simply printed.
+
 ### Verification, Linting & Cleanup
 ```bash
 make lint         # Runs flake8 and mandatory mypy checks
@@ -84,8 +86,11 @@ The configuration file accepts one `KEY=VALUE` pair per line. Empty lines and li
 | `ENTRY` | Coordinates (`x,y`) | Starting cell inside maze bounds | `ENTRY=0,0` |
 | `EXIT` | Coordinates (`x,y`) | Target cell inside maze bounds (`ENTRY != EXIT`) | `EXIT=14,19` |
 | `OUTPUT_FILE` | String | Destination filename for hexadecimal maze export | `OUTPUT_FILE=maze.txt` |
-| `PERFECT` | Boolean | `True` for unique path; `False` for braided Pac-Man board | `PERFECT=False` |
-| `SEED` | String (Optional) | Reproducibility seed for the RNG (auto-generated if empty) | `SEED=42` |
+| `PERFECT` | Boolean (optional) | `True` for a unique path; `False` for a braided Pac-Man board. **Default: `False`**, used when the value is empty or the key is omitted | `PERFECT=False` |
+| `SEED` | String (optional) | Reproducibility seed for the random generator, any text; a random one is generated if empty | `SEED=my_seed` |
+
+### Seed and reproducibility
+The seed is a string that initialises a single `random.Random` instance; every random decision of the generator (DFS choices, braiding) is drawn from it. The same seed with the same `WIDTH`, `HEIGHT`, `ENTRY`, `EXIT` and `PERFECT` always produces the same maze and the same output file. Regenerating from the menu (`1`) continues the same random stream, so each new maze differs, while the whole session stays reproducible from its starting seed.
 
 ---
 
@@ -150,20 +155,24 @@ print("Solution path:", path_letters)
 ## Team & Project Management
 
 ### Roles & Responsibilities
-- **andmigue**: Configuration file parser and validation (`parsing/parser.py`), CLI entry point and output export (`a_maze_ing.py`), packaging setup (`pyproject.toml`, wheel/sdist build), and `Makefile`.
-- **mamendes**: Core maze generator module (`mazegen/generator.py`), iterative DFS, `"42"` pattern placement, `3x3` open-space safeguard, dead-end braiding, BFS solver, and terminal rendering/animations (`maze_render/renderer.py`).
+- **mamendes**: Maze generation algorithm and the reusable `mazegen` module (`mazegen/generator.py`): iterative DFS, `"42"` pattern placement, `3x3` open-space safeguard, dead-end braiding for `PERFECT=False`, BFS solver; terminal rendering and animations (`maze_render/renderer.py`); co-developed the configuration parser.
+- **andmigue**: Co-developed and updated the configuration parser and validation (`parsing/parser.py`); CLI entry point and output export (`a_maze_ing.py`), packaging setup (`pyproject.toml`, wheel/sdist build) and `Makefile`.
 
 ### Anticipated Planning vs. Evolution
 - **Phase 1**: Configuration parser, parameter validation, and hexadecimal bitmask representation.
 - **Phase 2**: Iterative DFS maze generation, BFS shortest-path solver, and `"42"` center pattern embedding.
 - **Phase 3**: Pac-Man mode braiding (`PERFECT=False`) with cycle verification and `3x3` open-room prevention.
 - **Phase 4**: ANSI terminal renderer, real-time generation/path animations, color rotation, and standalone `mazegen` packaging.
-- **Evolution**: Initial braiding occasionally produced `3x3` open rooms, which led to adding the `_would_make_3x3()` geometric validator before opening any wall, as well as step-hook callbacks (`on_step`) to decouple animation from the reusable `mazegen` package.
+- **Evolution**:
+  - A first evaluation failed because the Pac-Man board was not treated as the default mode. `PERFECT` now defaults to `False` everywhere (generator, shipped `config.txt`, and parser: an empty or omitted value means `False`), as the subject describes the non-perfect board as the default.
+  - The seed became a free-text string instead of an integer, so any text can reproduce a maze.
+  - Braiding is guarded by `_would_make_3x3()`, which checks every `3x3` block around a candidate wall before it is opened.
+  - Step-hook callbacks (`on_step`) decouple the animation from the reusable `mazegen` package, which never prints anything.
 
 ### Retrospective & Tools
 - **What worked well**: Separating `parsing`, `mazegen`, and `maze_render` allowed clean packaging of `mazegen` without terminal-rendering dependencies and straightforward verification using `maze_analyzer.py`.
-- **What could be improved**: Adding an automated `pytest` test suite covering edge-case grid sizes, seed reproducibility, and malformed configuration files.
-- **Tools used**: `Git`, `Python 3.10+`, `flake8`, `mypy`, `build`.
+- **What could be improved**: Adding an automated `pytest` test suite covering edge-case grid sizes, seed reproducibility, and malformed configuration files; and reading the subject's default values more carefully from the start.
+- **Tools used**: `Git`, `Python 3.10+`, `flake8`, `mypy`, `build`, the provided `maze_analyzer.py`, and an AI assistant (see below).
 
 ---
 
@@ -172,6 +181,8 @@ print("Solution path:", path_letters)
   - *Jamis Buck — "Mazes for Programmers"* (DFS recursive backtracker, braid mazes, and cycle properties).
   - Python Documentation: `random`, `collections.deque`, `typing`, `pyproject.toml` / `setuptools` packaging guides.
   - PEP 257 (Docstring Conventions) and PEP 484 (Type Hints).
-- **AI Usage**:
-  - Used as a technical sounding board to discuss dead-end braiding strategies without forming `3x3` open blocks and to structure the `on_step` hook pattern.
-  - Assisted in selecting ANSI 256-color palette codes and reviewing PEP 257 docstring and type-hint consistency across modules. All code was written, reviewed, and verified against `maze_analyzer.py` by the team.
+- **AI Usage** (Claude, used as a tutor, bug checker and pair-programming assistant):
+  - *Learning and explanations*: how the recursive backtracker, BFS and the bitmask wall encoding work; the cycle formula `edges - cells + 1`.
+  - *First drafts, which then were adapted and tested: the braiding strategy and the `3x3` check, placement of the `"42"` pattern, the terminal renderer and colors (a `(2H+1) x (2W+1)` tile canvas with ANSI colours), the `on_step` hook and the generation/path animations, configuration parsing helpers, `Makefile` and `LICENSE.md`.
+  - *Debugging*: import and package-structure errors, configuration edge cases.
+  - All AI-generated content was reviewed, tested and is understood by the team.

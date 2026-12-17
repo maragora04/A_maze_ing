@@ -31,7 +31,7 @@ def parse_config(path: str) -> dict[str, Any]:
             key, value = line.split("=", 1)
             raw[key.strip()] = value.strip()
 
-    mandatory = {"WIDTH", "HEIGHT", "ENTRY", "EXIT", "OUTPUT_FILE", "PERFECT"}
+    mandatory = {"WIDTH", "HEIGHT", "ENTRY", "EXIT", "OUTPUT_FILE"}
     missing = mandatory - raw.keys()
     if missing:
         raise ValueError(f"{RED}missing keys: {', '.join(sorted(missing))}")
@@ -39,27 +39,32 @@ def parse_config(path: str) -> dict[str, Any]:
     width = to_int("WIDTH", raw["WIDTH"])
     height = to_int("HEIGHT", raw["HEIGHT"])
     if width <= 0 or height <= 0:
-        raise ValueError(f"{RED}WIDTH and HEIGHT must be strictly positive \
-                         integers.")
+        raise ValueError(
+            f"{RED}WIDTH and HEIGHT must be strictly positive integers."
+        )
 
     entry = to_point("ENTRY", raw["ENTRY"])
     exit_ = to_point("EXIT", raw["EXIT"])
 
     if not (0 <= entry[0] < width and 0 <= entry[1] < height):
-        raise ValueError(f"{RED}ENTRY {entry} is outside the maze dimensions \
-                         ({width}x{height}).")
+        raise ValueError(
+            f"{RED}ENTRY {entry} is outside the maze ({width}x{height})."
+        )
 
     if not (0 <= exit_[0] < width and 0 <= exit_[1] < height):
-        raise ValueError(f"{RED}EXIT {exit_} is outside the maze dimensions \
-                         ({width}x{height}).")
+        raise ValueError(
+            f"{RED}EXIT {exit_} is outside the maze ({width}x{height})."
+        )
 
     if entry == exit_:
         raise ValueError(f"{RED}ENTRY and EXIT coordinates must be distinct.")
 
-    perfect_str = raw["PERFECT"].lower()
-    if perfect_str not in ("true", "false"):
-        raise ValueError(f"{RED}PERFECT must be 'True' or 'False', \
-                         got '{raw['PERFECT']}'")
+    perfect_str = raw.get("PERFECT", "").lower()      # default: not perfect
+    if perfect_str not in ("", "true", "false"):
+        raise ValueError(
+            f"{RED}PERFECT must be 'True' or 'False' (or empty for the "
+            f"default, False), got '{raw['PERFECT']}'"
+        )
 
     seed = to_seed(raw.get("SEED", ""))
 

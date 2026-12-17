@@ -5,6 +5,7 @@ from collections import deque
 from typing import Callable, Optional
 
 Cell = tuple[int, int]  # (x, y)
+# animation hook helper,
 # called after every change: (grid, pattern cells, current DFS trail)
 StepHook = Callable[[list[list[int]], set[Cell], list[Cell]], None]
 
